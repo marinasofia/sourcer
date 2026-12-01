@@ -318,3 +318,41 @@ def test_an_internship_that_will_not_sponsor_is_still_open_to_a_student_visa() -
         "description": "F-1 visa holders will not be considered for this internship.",
     }
     assert eligibility._rule_eligibility(barred, ON_OPT) is not None
+
+
+def test_an_internship_that_counts_f1_opt_as_sponsorship_is_barred() -> None:
+    """Dec 1 2026: Addepar's internships passed for a candidate on F-1. The line names
+    F-1/OPT after "current or future visa sponsorship", an order the rule missed."""
+    text = (
+        "Applicants must be legally authorized to work in the United States for any employer "
+        "without requiring current or future visa sponsorship (for example, employment-based "
+        "visas such as H-1B, F-1/OPT, or similar)."
+    )
+    intern = {"title": "Product Analyst Intern", "employment_type": "intern", "description": text}
+    got = eligibility._rule_eligibility(intern, ON_OPT)
+    assert got is not None and got.rule == "student_visa_barred" and got.quote.endswith("F-1")
+
+
+def test_a_preferred_intent_to_return_to_school_is_no_bar() -> None:
+    """Dec 1 2026: Meta's Summer 2027 internship lists "Intent to return to a degree-program"
+    under Preferred Qualifications. A preference never drops a role; a required line does."""
+    grad = {"grad_year": 2027, "grad_month": 5}
+    preferred = (
+        "Data Scientist Intern (Summer 2027)\nMinimum Qualifications\nCurrently obtaining a "
+        "Bachelor's degree\nPreferred Qualifications\nIntent to return to a degree-program after "
+        "the completion of the internship\n"
+    )
+    assert config.outside_graduation_window(preferred, grad) is None
+    required = preferred.replace("Preferred Qualifications", "Requirements")
+    assert config.outside_graduation_window(required, grad) == (
+        "must return to school after the internship (you graduate 5/2027)"
+    )
+
+
+def test_a_form_question_naming_f1_is_no_bar() -> None:
+    """SharkNinja asks "Will you now or in the future require sponsorship (e.g., H-1B visa
+    status, current F-1 visa)?": a question on the form, not a rule against the candidate."""
+    text = ("Will you now or in the future require sponsorship for employment visa status "
+            "(e.g., H-1B visa status, current F-1 visa)?")
+    intern = {"title": "Data Science Intern", "employment_type": "intern", "description": text}
+    assert eligibility._rule_eligibility(intern, ON_OPT) is None
