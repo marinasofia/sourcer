@@ -388,6 +388,9 @@ _VISA = r"(?-i:\bF-?1\b|\bOPT\b|\bCPT\b)"
 _FUTURE = r"\b(?:now or in the future|current or future)\b"
 _STUDENT_VISA_BARRED_RE = re.compile(
     rf"sponsor[^\n]{{0,400}}?{_FUTURE}[^\n]{{0,600}}?{_VISA}|{_VISA}[^\n]{{0,600}}?{_FUTURE}"
+    # "without requiring current or future visa sponsorship (for example, H-1B, F-1/OPT)";
+    # "without" keeps out the form question "Will you now or in the future require ... F-1?"
+    rf"|\bwithout\s+(?:\w+\s+){{0,3}}?{_FUTURE}[^\n]{{0,60}}?sponsor[^\n]{{0,300}}?{_VISA}"
     # "F-1 visa holders with OPT who will require H-1B status ... will not be considered"
     rf"|{_VISA}[^\n]{{0,300}}?\b"
     r"(?:will not be considered|are not eligible|is not eligible|ineligible)\b",
@@ -1276,7 +1279,9 @@ def outside_graduation_window(
     reason = _window_reason(text, grad, you)
     if reason is None and profile.get("in_progress", True):
         reason = _standing_reason(text, _standing(profile, today or utc_now().date()), you)
-    if reason is None and _RETURN_RE.search(text or ""):
+    # a preferred line ("Intent to return to a degree program", Meta Nov 2026) is no bar
+    required = (line for line, optional in requirement_lines(text or "") if not optional)
+    if reason is None and any(_RETURN_RE.search(line) for line in required):
         later = [(int(y), _month(w, end=True)) for w, y in _DATE_RE.findall(text or "")]
         if any(d > grad for d in later):
             reason = f"must return to school after the internship ({you})"
