@@ -514,7 +514,8 @@ UNTRUSTED_NOTE = (
 # and full width or angle quote brackets, so nothing inside can close or open
 # the fence. Look-alike brackets count because the model reads them as tags.
 _FENCE_TAG = re.compile(
-    r"[<\uff1c\u2039\u3008]\s*/?\s*posting\b[^>\uff1e\u203a\u3009]*[>\uff1e\u203a\u3009]", re.I
+    r"[<\uff1c\u2039\u3008]\s*(?:/\s*)?posting\b[^<>\uff1c\uff1e\u2039\u203a\u3008\u3009]*[>\uff1e\u203a\u3009]",
+    re.I,
 )
 
 
@@ -1010,7 +1011,7 @@ def finish_parse_score(data: dict[str, Any], text: str = "") -> dict[str, Any]:
 
 def _words(text: Any) -> str:
     """Lowercase words only, tags and entities gone: the form quotes are matched in."""
-    t = html.unescape(re.sub(r"<[^>]+>", " ", html.unescape(str(text or ""))))
+    t = html.unescape(re.sub(r"<[^<>]+>", " ", html.unescape(str(text or ""))))
     t = t.lower().replace("\u2019", "'").replace("\u2018", "'")
     return " " + " ".join(re.findall(r"[a-z0-9$%+#']+", t)) + " "
 

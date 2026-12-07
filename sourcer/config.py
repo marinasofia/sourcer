@@ -194,8 +194,8 @@ def requirement_lines(description: str) -> Iterator[tuple[str, bool]]:
     optional (a preferred or nice-to-have section, or an optional line with
     no mandatory wording). Shared by every rule that reads requirements."""
     text = unescape(description).replace("\u2013", "-").replace("\u2014", "-")
-    text = re.sub(r"</?(?:p|li|div|br)\b[^>]*>", "\n", text, flags=re.I)
-    text = re.sub(r"<[^>]*>", " ", text)
+    text = re.sub(r"</?(?:p|li|div|br)\b[^<>]*>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^<>]*>", " ", text)
     # "U.S." must not end a sentence for the splitter below
     text = re.sub(r"\bU\.S\.(?:A\.)?", "US", text, flags=re.I)
     # nor may a degree: "a M.S. degree in Statistics", "Ph.D. required"
@@ -203,11 +203,12 @@ def requirement_lines(description: str) -> Iterator[tuple[str, bool]]:
     text = re.sub(r"\bPh\.\s?D\.", "PhD", text, flags=re.I)
     optional_section = False
     for line in re.split(r"[;\n]|(?<=[.!?])\s+", text):
-        if re.fullmatch(r"\s*(?:preferred qualifications|nice to have|bonus)\s*:?\s*", line, re.I):
+        heading = line.strip()  # strip first so the patterns need no outer \s* to backtrack over
+        if re.fullmatch(r"(?:preferred qualifications|nice to have|bonus)\s*:?", heading, re.I):
             optional_section = True
         elif re.fullmatch(
-            r"\s*(?:requirements|required qualifications|what you need|what you.ll bring)\s*:?\s*",
-            line,
+            r"(?:requirements|required qualifications|what you need|what you.ll bring)\s*:?",
+            heading,
             re.I,
         ):
             optional_section = False
@@ -950,8 +951,8 @@ def description_location_conflict(description: str, wide: bool = False) -> str |
     for) only a place outside the US conflicts."""
     outside = FOREIGN_RE if wide else _OUTSIDE_NYC_RE
     text = unescape(description).replace("\u2019", "'")
-    text = re.sub(r"</?(?:p|li|div|br)\b[^>]*>", "\n", text, flags=re.I)
-    text = re.sub(r"<[^>]*>", " ", text)
+    text = re.sub(r"</?(?:p|li|div|br)\b[^<>]*>", "\n", text, flags=re.I)
+    text = re.sub(r"<[^<>]*>", " ", text)
     for clause in re.split(r"[;\n]|(?<=[.!?])\s+", text):
         places = []
         for match in _REQUIRED_LOCATION_RE.finditer(clause):
