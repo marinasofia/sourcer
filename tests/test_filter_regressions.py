@@ -352,7 +352,9 @@ def test_a_preferred_intent_to_return_to_school_is_no_bar() -> None:
 def test_a_form_question_naming_f1_is_no_bar() -> None:
     """SharkNinja asks "Will you now or in the future require sponsorship (e.g., H-1B visa
     status, current F-1 visa)?": a question on the form, not a rule against the candidate."""
-    text = ("Will you now or in the future require sponsorship for employment visa status "
-            "(e.g., H-1B visa status, current F-1 visa)?")
+    text = (
+        "Will you now or in the future require sponsorship for employment visa status "
+        "(e.g., H-1B visa status, current F-1 visa)?"
+    )
     intern = {"title": "Data Science Intern", "employment_type": "intern", "description": text}
     assert eligibility._rule_eligibility(intern, ON_OPT) is None
