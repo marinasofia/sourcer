@@ -203,14 +203,12 @@ def requirement_lines(description: str) -> Iterator[tuple[str, bool]]:
     text = re.sub(r"\bPh\.\s?D\.", "PhD", text, flags=re.I)
     optional_section = False
     for line in re.split(r"[;\n]|(?<=[.!?])\s+", text):
-        if re.fullmatch(
-            r"\s*(?:preferred qualifications|nice to have|bonus)\s*(?::\s*)?", line, re.I
-        ):
+        heading = line.strip()  # strip first so the patterns need no outer \s* to backtrack over
+        if re.fullmatch(r"(?:preferred qualifications|nice to have|bonus)\s*:?", heading, re.I):
             optional_section = True
         elif re.fullmatch(
-            r"\s*(?:requirements|required qualifications|what you need|what you.ll bring)"
-            r"\s*(?::\s*)?",
-            line,
+            r"(?:requirements|required qualifications|what you need|what you.ll bring)\s*:?",
+            heading,
             re.I,
         ):
             optional_section = False
