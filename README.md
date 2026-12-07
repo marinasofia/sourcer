@@ -82,7 +82,8 @@ cp skills_vector.example.json skills_vector.json
 SOURCER_COMPANIES=tests/fixtures/companies-empty.json SOURCER_SIMPLIFY=0 SOURCER_COST_CAP=0 .venv/bin/python -m sourcer.main
 ```
 
-For a live run, copy `profile.example.json` to `profile.json`, set
+For a live run, copy `profile.example.json` to `profile.json` and fill in your
+graduation year and month (leave them `null` to skip level fit by graduation date), set
 `ANTHROPIC_API_KEY` and run `.venv/bin/python -m sourcer.main --cost-cap 0.05`.
 Live runs contact job boards and make paid model calls.
 

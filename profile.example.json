@@ -1,8 +1,8 @@
 {
   "education": "Bachelor's",
   "in_progress": true,
-  "grad_year": 2028,
-  "grad_month": 5,
+  "grad_year": null,
+  "grad_month": null,
   "max_years_experience": 2,
   "target_level": "early career (student or recent graduate), intern through entry level"
 }
