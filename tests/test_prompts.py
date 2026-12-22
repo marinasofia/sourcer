@@ -71,7 +71,9 @@ def test_compatible_versions_are_earlier_and_renderable() -> None:
     assert fit.label == "fit_checks/3"
 
 
-def test_scores_read_before_required_only_must_haves_go_stale(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_scores_from_before_required_only_must_haves_go_stale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Version 3 changed which lines are must haves, so a version 2 or 1 score is read again."""
     evidence_on(monkeypatch, WANTS)
     basis = llm.score_basis(SKILLS)
