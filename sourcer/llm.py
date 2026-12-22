@@ -64,7 +64,7 @@ EXTRACT_REQUIRED: Schema = {
 
 FIT_CHECKS = """Fit checks: compare the posting with the CANDIDATE EVIDENCE below (the candidate's approved facts from jobs and projects), like a recruiter. Do not output a score; answer these checks and the score is computed from them.
   "role_fit": "core" when the role's day to day work is the kind of work the evidence shows the candidate has done; "adjacent" when it is a neighbouring kind of work they could step into; "other" when it is a different kind of work.
-  "must_haves": the posting's real requirements, at most 8 (skills, tools, kinds of experience; NOT years, degree, level, location, or dates). Name each "need" in at most 6 words. For each: "covered" is "yes" when a fact in the evidence directly shows it, "partly" when the evidence shows something close, "no" otherwise. Be strict: "yes" needs a specific fact, not general ability. A requirement that names alternatives ("Python or R", "Tableau or Power BI", "a degree in finance, statistics or computer science") is one need, and it is "yes" when a fact shows any one of them. What the role will teach the candidate or expose them to ("you could be exposed to", "you will learn", "work experiences include") is never a must have; take must haves from the required and preferred qualifications.
+  "must_haves": the posting's real requirements, at most 8 (skills, tools, kinds of experience; NOT years, degree, level, location, or dates). Name each "need" in at most 6 words. For each: "covered" is "yes" when a fact in the evidence directly shows it, "partly" when the evidence shows something close, "no" otherwise. Be strict: "yes" needs a specific fact, not general ability. A requirement that names alternatives ("Python or R", "Tableau or Power BI", "a degree in finance, statistics or computer science") is one need, and it is "yes" when a fact shows any one of them. What the role will teach the candidate or expose them to ("you could be exposed to", "you will learn", "work experiences include") is never a must have; take must haves only from what the posting requires (required, minimum or basic qualifications, what you need, requirements). An item under preferred, bonus, nice to have or a plus, or a line that says preferred or ideally, is never a must have. Only when the posting does not separate required from preferred, take them from all its qualifications.
   "stretch": "research" when the role needs research publications, a PhD, or research scientist depth; "senior" when it is founding, lead, or scoped for several years of experience whatever the title says; otherwise "none".
   "rationale": at most 20 words naming the strongest piece of the candidate's evidence for this role. No em or en dashes.
   "could_do": whether the candidate could do this job well, judged on ability, not on exact matches: "yes" when a hiring manager for this posting would likely interview them because work in the evidence carries over (similar tasks, tools or outcomes in another setting), "maybe" when it is a stretch they could argue, "no" otherwise. The must haves stay strict; this answer is separate.
@@ -98,31 +98,9 @@ SCORE_CHECKS_SYSTEM = (
 WANT_LABEL = "WORK THE CANDIDATE WANTS"
 AVOID_LABEL = "WORK THE CANDIDATE AVOIDS"
 
-# Version 1 of the fit checks wording, kept verbatim and never sent: version 2
-# changed pronouns, not meaning, so a score read with version 1 still counts
-# (score_basis renders both). Delete once no stored trace carries a version 1
-# prompt hash.
-SCORE_CHECKS_SYSTEM_V1 = (
-    "You judge how well a job posting fits a candidate, from her evidence.\n"
-    "You are given the posting's extracted requirements, tech stack, and text when available.\n"
-    "Respond with ONLY a JSON object, no prose, matching exactly:\n{\n" + CHECKS_JSON + "\n}"
-)
-FIT_CHECKS_V1 = """Fit checks: compare the posting with the CANDIDATE EVIDENCE below (her approved facts from jobs and projects), like a recruiter. Do not output a score; answer these checks and the score is computed from them.
-  "role_fit": "core" when the role's day to day work is the kind of work her evidence shows she has done; "adjacent" when it is a neighbouring kind of work she could step into; "other" when it is a different kind of work.
-  "must_haves": the posting's real requirements, at most 8 (skills, tools, kinds of experience; NOT years, degree, level, location, or dates). Name each "need" in at most 6 words. For each: "covered" is "yes" when a fact in her evidence directly shows it, "partly" when her evidence shows something close, "no" otherwise. Be strict: "yes" needs a specific fact, not general ability. A requirement that names alternatives ("Python or R", "Tableau or Power BI", "a degree in finance, statistics or computer science") is one need, and it is "yes" when a fact shows any one of them. What the role will teach her or expose her to ("you could be exposed to", "you will learn", "work experiences include") is never a must have; take must haves from the required and preferred qualifications.
-  "stretch": "research" when the role needs research publications, a PhD, or research scientist depth; "senior" when it is founding, lead, or scoped for several years of experience whatever the title says; otherwise "none".
-  "rationale": at most 20 words naming the strongest piece of her evidence for this role. No em or en dashes.
-  "could_do": whether she could do this job well, judged on ability, not on exact matches: "yes" when a hiring manager for this posting would likely interview her because work in her evidence carries over (similar tasks, tools or outcomes in another setting), "maybe" when it is a stretch she could argue, "no" otherwise. The must haves stay strict; this answer is separate.
-  "could_do_reason": at most 15 words naming the evidence that carries over."""  # noqa: E501
-EDGE_CHECKS_V1 = """Edge checks: compare the posting's day to day work with WORK SHE WANTS and WORK SHE AVOIDS below. Judge the work the posting describes, never the title.
-  "edge": integer 0 to 5. 5: most of the day to day is the work she wants. 4: much of it is. 3: a real part of it is. 2: some of it. 1: little of it. 0: it is mostly the work she avoids or unrelated work.
-  "edge_quote": the one sentence of the posting text that best supports your edge answer, copied word for word, at most 30 words. Never paraphrase.
-  "coding_gate": "yes" when the posting says or clearly signals that hiring hinges on algorithm or data structure coding interviews, or that the job is mostly writing production software; "no" otherwise.
-  "coding_quote": when coding_gate is "yes", the posting's own words that show it, copied word for word; otherwise ""."""  # noqa: E501
 # version: (system head, fit checks, edge checks, wants label, avoids label)
 CHECKS_WORDING: dict[int, tuple[str, str, str, str, str]] = {
-    1: (SCORE_CHECKS_SYSTEM_V1, FIT_CHECKS_V1, EDGE_CHECKS_V1, "WORK SHE WANTS", "WORK SHE AVOIDS"),
-    2: (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, WANT_LABEL, AVOID_LABEL),
+    3: (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, WANT_LABEL, AVOID_LABEL),
 }
 
 
@@ -1209,7 +1187,7 @@ class Prompt:
 
     @property
     def label(self) -> str:
-        """The readable version written into a score trace: "fit_checks/2"."""
+        """The readable version written into a score trace: "fit_checks/3"."""
         return f"{self.name}/{self.version}"
 
 
@@ -1218,15 +1196,16 @@ PROMPTS: dict[str, Prompt] = {
     for p in (
         Prompt("triage", 2, TRIAGE_SYSTEM, triage_system),
         Prompt("extract", 1, EXTRACT_SYSTEM, lambda: EXTRACT_SYSTEM),
-        # 2: neutral wording (the candidate, they); same checks, same meaning
+        # 3: must haves come only from what the posting requires, never its preferred or
+        # bonus lines (Celonis, Dec 2026: three bonus points read as missing must haves).
+        # A change of meaning, so every earlier score goes stale and is read again.
         Prompt(
             "fit_checks",
-            2,
+            3,
             "\n".join(
                 (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, EDGE_JSON, WANT_LABEL, AVOID_LABEL)
             ),
             score_prompt,
-            compatible=(1,),
         ),
         Prompt("skills_score", 1, SCORE_SYSTEM, score_prompt),
         Prompt("parse_score", 1, PARSE_SCORE_SYSTEM, parse_score_prompt),
