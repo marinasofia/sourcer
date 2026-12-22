@@ -21,25 +21,18 @@ from tests.conftest import make_client, worker_replies
 PINNED = {
     ("triage", 2): "b25968e0b094",
     ("extract", 1): "e4edd4184600",
-    ("fit_checks", 2): "12905cea2473",
+    ("fit_checks", 3): "ca06909b6349",
     ("skills_score", 1): "3d2d3e74902c",
     ("parse_score", 1): "e016f2e84d26",
     ("facts", 1): "415182a28519",
 }
 
-# Prompt hashes stored score traces carry from before prompts were versioned
-# (fit checks version 1, gendered wording), rendered with the fixtures below.
-# score_basis must keep accepting them, or every stored score goes stale.
 EVIDENCE = "Built a CFO tool."
 WANTS = {
     "target_work": "Turning business problems into AI tools for clients.",
     "avoid_work": "LeetCode",
 }
 SKILLS: dict[str, Any] = {"skills": [{"skill": "Python", "weight": 10}]}
-V1_HASHES = {
-    "no profile": {"b7fe08d1df09", "3b5e1a4a817b"},
-    "wants": {"d0390beb4818", "7276c5587222"},
-}
 SKILLS_HASHES = {"1f4091efd20e", "60725c8f0354"}
 
 GENDERED = re.compile(r"\b(she|her|hers|herself|he|him|his|himself)\b", re.I)
@@ -65,9 +58,9 @@ def test_every_prompt_text_is_pinned_to_its_version() -> None:
 def test_a_changed_text_without_a_new_version_fails() -> None:
     fit = llm.PROMPTS["fit_checks"]
     edited = {**llm.PROMPTS, "fit_checks": dataclasses.replace(fit, text=fit.text + " ")}
-    assert unpinned(edited) == ["fit_checks/2"]
-    bumped = {**edited, "fit_checks": dataclasses.replace(edited["fit_checks"], version=3)}
-    assert unpinned(bumped) == ["fit_checks/3"]  # a new version needs its own pinned line
+    assert unpinned(edited) == ["fit_checks/3"]
+    bumped = {**edited, "fit_checks": dataclasses.replace(edited["fit_checks"], version=4)}
+    assert unpinned(bumped) == ["fit_checks/4"]  # a new version needs its own pinned line
 
 
 def test_compatible_versions_are_earlier_and_renderable() -> None:
@@ -75,23 +68,26 @@ def test_compatible_versions_are_earlier_and_renderable() -> None:
         assert all(v < p.version for v in p.compatible), p.label
     fit = llm.PROMPTS["fit_checks"]
     assert set(llm.CHECKS_WORDING) == {fit.version, *fit.compatible}
-    assert fit.label == "fit_checks/2"
+    assert fit.label == "fit_checks/3"
 
 
-@pytest.mark.parametrize(("name", "profile"), [("no profile", None), ("wants", WANTS)])
-def test_scores_read_with_version_1_stay_current(
-    monkeypatch: pytest.MonkeyPatch, name: str, profile: dict[str, Any] | None
+def test_scores_from_before_required_only_must_haves_go_stale(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    evidence_on(monkeypatch, profile)
+    """Version 3 changed which lines are must haves, so a version 2 or 1 score is read again."""
+    evidence_on(monkeypatch, WANTS)
     basis = llm.score_basis(SKILLS)
-    assert V1_HASHES[name] <= basis["prompts"]
-    # and today's wording is current too
+    note = {k: basis[k] for k in ("model", "evidence", "scorer")}
+    for old in ("fit_checks/1", "fit_checks/2"):
+        trace = {"input": {**note, "prompt": next(iter(basis["prompts"])), "prompt_version": old}}
+        assert llm.stale_reason(trace, basis) == "another prompt version"
     assert llm._sha(llm.score_prompt(SKILLS).replace(EVIDENCE, "")) in basis["prompts"]
-    old = {"input": {**{k: basis[k] for k in ("model", "evidence", "scorer")}}}
-    for prompt in V1_HASHES[name]:
-        assert llm.stale_reason({"input": {**old["input"], "prompt": prompt}}, basis) is None
-        tagged = {**old["input"], "prompt": prompt, "prompt_version": "fit_checks/1"}
-        assert llm.stale_reason({"input": tagged}, basis) is None
+
+
+def test_must_haves_come_only_from_what_the_posting_requires() -> None:
+    fit = llm.PROMPTS["fit_checks"].text
+    assert "never a must have" in fit and "preferred, bonus, nice to have or a plus" in fit
+    assert "from the required and preferred qualifications" not in fit
 
 
 def test_skills_scoring_hashes_did_not_move(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -112,8 +108,7 @@ def test_an_unknown_or_dropped_version_is_stale(monkeypatch: pytest.MonkeyPatch)
     evidence_on(monkeypatch, WANTS)
     basis = llm.score_basis(SKILLS)
     assert basis["versions"] == {
-        "fit_checks/2",
-        "fit_checks/1",
+        "fit_checks/3",
         "skills_score/1",
         "parse_score/1",
     }
@@ -121,14 +116,6 @@ def test_an_unknown_or_dropped_version_is_stale(monkeypatch: pytest.MonkeyPatch)
     prompt = next(iter(basis["prompts"]))
     trace = {"input": {**note, "prompt": prompt, "prompt_version": "fit_checks/9"}}
     assert llm.stale_reason(trace, basis) == "another prompt version"
-    # a version no longer marked compatible: its scores go stale
-    fit = llm.PROMPTS["fit_checks"]
-    monkeypatch.setitem(llm.PROMPTS, "fit_checks", dataclasses.replace(fit, compatible=()))
-    narrow = llm.score_basis(SKILLS)
-    assert "fit_checks/1" not in narrow["versions"]
-    assert not V1_HASHES["wants"] & narrow["prompts"]
-    trace = {"input": {**note, "prompt": prompt, "prompt_version": "fit_checks/1"}}
-    assert llm.stale_reason(trace, narrow) == "another prompt version"
 
 
 def test_a_basis_without_versions_falls_back_to_the_hash() -> None:
@@ -171,7 +158,7 @@ def test_every_score_trace_names_its_prompt_versions(monkeypatch: pytest.MonkeyP
     data, err = llm.parse_and_score(client, POSTING, SKILLS, llm.Usage(), steady=False)
     assert err is None and data is not None
     note = data["score_trace"]["input"]
-    assert note["prompt_version"] == "fit_checks/2"
+    assert note["prompt_version"] == "fit_checks/3"
     assert llm.stale_reason(data["score_trace"], llm.score_basis(SKILLS)) is None
 
 
