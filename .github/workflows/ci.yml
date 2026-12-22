@@ -116,9 +116,9 @@ jobs:
         with:
           inputs: requirements.txt
           require-hashes: true
-          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
-          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
-          # not this library. Remove these lines once orjson ships a fix.
+          # orjson (pulled in by langsmith and langgraph-sdk) has four advisories with no
+          # fixed release yet (Dec 2026). Sourcer never turns on LangSmith tracing, where
+          # langsmith uses it. Remove these lines once orjson ships a fix.
           ignore-vulns: |
             PYSEC-2026-4403
             PYSEC-2026-4404
@@ -129,9 +129,9 @@ jobs:
         with:
           inputs: requirements-dev.txt
           require-hashes: true
-          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
-          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
-          # not this library. Remove these lines once orjson ships a fix.
+          # orjson (pulled in by langsmith and langgraph-sdk) has four advisories with no
+          # fixed release yet (Dec 2026). Sourcer never turns on LangSmith tracing, where
+          # langsmith uses it. Remove these lines once orjson ships a fix.
           ignore-vulns: |
             PYSEC-2026-4403
             PYSEC-2026-4404
@@ -142,9 +142,9 @@ jobs:
         with:
           inputs: requirements-browser.txt
           require-hashes: true
-          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
-          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
-          # not this library. Remove these lines once orjson ships a fix.
+          # orjson (pulled in by langsmith and langgraph-sdk) has four advisories with no
+          # fixed release yet (Dec 2026). Sourcer never turns on LangSmith tracing, where
+          # langsmith uses it. Remove these lines once orjson ships a fix.
           ignore-vulns: |
             PYSEC-2026-4403
             PYSEC-2026-4404
