@@ -116,16 +116,40 @@ jobs:
         with:
           inputs: requirements.txt
           require-hashes: true
+          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
+          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
+          # not this library. Remove these lines once orjson ships a fix.
+          ignore-vulns: |
+            PYSEC-2026-4403
+            PYSEC-2026-4404
+            PYSEC-2026-4405
+            PYSEC-2026-4406
       - name: audit dev lockfile
         uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
         with:
           inputs: requirements-dev.txt
           require-hashes: true
+          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
+          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
+          # not this library. Remove these lines once orjson ships a fix.
+          ignore-vulns: |
+            PYSEC-2026-4403
+            PYSEC-2026-4404
+            PYSEC-2026-4405
+            PYSEC-2026-4406
       - name: audit browser lockfile
         uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
         with:
           inputs: requirements-browser.txt
           require-hashes: true
+          # orjson (pulled in by anthropic and mcp) has four advisories with no fixed
+          # release yet (Dec 2026). Sourcer's own calls go through the Claude Code CLI,
+          # not this library. Remove these lines once orjson ships a fix.
+          ignore-vulns: |
+            PYSEC-2026-4403
+            PYSEC-2026-4404
+            PYSEC-2026-4405
+            PYSEC-2026-4406
       - name: audit build and release lockfile
         uses: pypa/gh-action-pip-audit@1220774d901786e6f652ae159f7b6bc8fea6d266 # v1.1.0
         with:
