@@ -844,7 +844,8 @@ def _steadied(
 ) -> dict[str, Any]:
     """A fit score near the texting cutoff is checked once more and the
     lower of the two is kept: the model can pick a kinder list of must haves
-    on one run, and one lucky run must not text a weak match.
+    on one run, and one lucky run must not text a weak match. An adjacent read
+    covering most must haves is checked too (_maybe_core).
 
     A core fit is checked at any score from the cutoff up, since core and
     adjacent sit 15 to 20 points apart and the model can read the same role
@@ -852,7 +853,8 @@ def _steadied(
     it and the lower score of the runs that agree is kept."""
     low, high = config.STEADY_BAND
     score = data["score"]
-    if not (config.scoring_evidence() and low <= score and (score <= high or _fit(data) == "core")):
+    near = low <= score and (score <= high or _fit(data) == "core")
+    if not (config.scoring_evidence() and (near or _maybe_core(data))):
         return data
     runs = [data]
     again, err = score_posting(client, parsed, skills, usage, steady=False)
@@ -887,6 +889,18 @@ def _steadied(
         score_trace=trace,
     )
     return data
+
+
+# An adjacent read that still meets most must haves is checked once more: core and adjacent
+# sit 15 to 20 points apart, the model reads the same role either way, and only core reads
+# were ever checked, so a role misread as adjacent kept the lower score for good (Celonis
+# Orbit, Dec 28 2026: core 75, then adjacent 72, covering 6 of 6).
+ADJACENT_RECHECK_COVERAGE = 0.75
+
+
+def _maybe_core(data: dict[str, Any]) -> bool:
+    checks = data.get("fit_checks") or {}
+    return _fit(data) == "adjacent" and float(checks.get("coverage") or 0) >= ADJACENT_RECHECK_COVERAGE
 
 
 def _fit(data: dict[str, Any]) -> str:
