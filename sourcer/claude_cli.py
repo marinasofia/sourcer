@@ -61,6 +61,16 @@ def _prompt(messages: list[dict[str, Any]]) -> str:
 
 FALLBACK_BINARIES = ("/opt/homebrew/bin/claude", "/usr/local/bin/claude")
 WEB_TOOLS = "WebSearch,WebFetch"
+# sites a web search call may never open, enforced by the CLI rather than by the prompt:
+# social networks and people search or contact data sites (the private repo's safe_fetch.NEVER)
+NEVER_FETCH = (
+    "linkedin.com", "lnkd.in", "facebook.com", "instagram.com", "x.com", "twitter.com", "tiktok.com",
+    "threads.net", "rocketreach.co", "zoominfo.com", "apollo.io", "contactout.com", "signalhire.com",
+    "lusha.com", "spokeo.com", "whitepages.com", "beenverified.com", "truepeoplesearch.com",
+    "fastpeoplesearch.com", "peoplefinders.com", "intelius.com",
+)  # fmt: skip
+# a domain rule does not cover its subdomains (checked live Dec 27 2026), so each host is listed twice
+BLOCKED_FETCH = ",".join(f"WebFetch(domain:{h})" for d in NEVER_FETCH for h in (d, f"*.{d}"))
 
 
 # what the CLI needs to run and sign in; the run's other secrets (Telegram,
@@ -146,7 +156,7 @@ class _Messages:
             self.binary, "-p",
             "--model", params["model"],
             "--tools", WEB_TOOLS if web else "",
-            *(["--allowedTools", WEB_TOOLS] if web else []),
+            *(["--allowedTools", WEB_TOOLS, "--disallowedTools", BLOCKED_FETCH] if web else []),
             "--setting-sources", "project",
             "--strict-mcp-config",
             "--disable-slash-commands",

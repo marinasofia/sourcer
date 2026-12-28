@@ -85,6 +85,8 @@ def test_a_web_search_call_gets_only_the_web_tools(tmp_path: Path) -> None:
     argv = json.loads((tmp_path / "call.json").read_text())["argv"]
     assert argv[argv.index("--tools") + 1] == "WebSearch,WebFetch"
     assert argv[argv.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+    blocked = argv[argv.index("--disallowedTools") + 1].split(",")
+    assert {"WebFetch(domain:linkedin.com)", "WebFetch(domain:*.linkedin.com)", "WebFetch(domain:*.zoominfo.com)"} <= set(blocked)
 
 
 def test_retry_turns_become_one_prompt() -> None:
