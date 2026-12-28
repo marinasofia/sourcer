@@ -64,7 +64,7 @@ EXTRACT_REQUIRED: Schema = {
 
 FIT_CHECKS = """Fit checks: compare the posting with the CANDIDATE EVIDENCE below (the candidate's approved facts from jobs and projects), like a recruiter. Do not output a score; answer these checks and the score is computed from them.
   "role_fit": "core" when the role's day to day work is the kind of work the evidence shows the candidate has done; "adjacent" when it is a neighbouring kind of work they could step into; "other" when it is a different kind of work.
-  "must_haves": the posting's real requirements, at most 8 (skills, tools, kinds of experience; NOT years, degree, level, location, or dates). Name each "need" in at most 6 words. For each: "covered" is "yes" when a fact in the evidence directly shows it, "partly" when the evidence shows something close, "no" otherwise. Be strict: "yes" needs a specific fact, not general ability. A requirement that names alternatives ("Python or R", "Tableau or Power BI", "a degree in finance, statistics or computer science") is one need, and it is "yes" when a fact shows any one of them. What the role will teach the candidate or expose them to ("you could be exposed to", "you will learn", "work experiences include") is never a must have; take must haves only from what the posting requires (required, minimum or basic qualifications, what you need, requirements). An item under preferred, bonus, nice to have or a plus, or a line that says preferred or ideally, is never a must have. Only when the posting does not separate required from preferred, take them from all its qualifications.
+  "must_haves": the posting's real requirements, at most 8 (skills, tools, kinds of experience; NOT years, degree, level, location, or dates). Never a trait, attitude or general soft skill no fact can prove ("a strong passion for technology", "curiosity", "self-motivation", "a customer-centric mindset", "willingness to learn", "excellent communication skills", "thrives in a fast-paced environment"): skip those lines. Name each "need" in at most 6 words. For each: "covered" is "yes" when a fact in the evidence directly shows it, "partly" when the evidence shows something close, "no" otherwise. Be strict: "yes" needs a specific fact, not general ability. A requirement that names alternatives ("Python or R", "Tableau or Power BI", "a degree in finance, statistics or computer science") is one need, and it is "yes" when a fact shows any one of them. What the role will teach the candidate or expose them to ("you could be exposed to", "you will learn", "work experiences include") is never a must have; take must haves only from what the posting requires (required, minimum or basic qualifications, what you need, requirements). An item under preferred, bonus, nice to have or a plus, or a line that says preferred or ideally, is never a must have. Only when the posting does not separate required from preferred, take them from all its qualifications.
   "stretch": "research" when the role needs research publications, a PhD, or research scientist depth; "senior" when it is founding, lead, or scoped for several years of experience whatever the title says; otherwise "none".
   "rationale": at most 20 words naming the strongest piece of the candidate's evidence for this role. No em or en dashes.
   "could_do": whether the candidate could do this job well, judged on ability, not on exact matches: "yes" when a hiring manager for this posting would likely interview them because work in the evidence carries over (similar tasks, tools or outcomes in another setting), "maybe" when it is a stretch they could argue, "no" otherwise. The must haves stay strict; this answer is separate.
@@ -100,7 +100,7 @@ AVOID_LABEL = "WORK THE CANDIDATE AVOIDS"
 
 # version: (system head, fit checks, edge checks, wants label, avoids label)
 CHECKS_WORDING: dict[int, tuple[str, str, str, str, str]] = {
-    3: (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, WANT_LABEL, AVOID_LABEL),
+    4: (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, WANT_LABEL, AVOID_LABEL),
 }
 
 
@@ -1187,7 +1187,7 @@ class Prompt:
 
     @property
     def label(self) -> str:
-        """The readable version written into a score trace: "fit_checks/3"."""
+        """The readable version written into a score trace: "fit_checks/4"."""
         return f"{self.name}/{self.version}"
 
 
@@ -1199,9 +1199,11 @@ PROMPTS: dict[str, Prompt] = {
         # 3: must haves come only from what the posting requires, never its preferred or
         # bonus lines (Celonis, Dec 2026: three bonus points read as missing must haves).
         # A change of meaning, so every earlier score goes stale and is read again.
+        # 4: a trait, attitude or general soft skill ("a strong passion for technology") is never
+        # a must have, since no fact can prove it (Celonis, Dec 28 2026).
         Prompt(
             "fit_checks",
-            3,
+            4,
             "\n".join(
                 (SCORE_CHECKS_SYSTEM, FIT_CHECKS, EDGE_CHECKS, EDGE_JSON, WANT_LABEL, AVOID_LABEL)
             ),

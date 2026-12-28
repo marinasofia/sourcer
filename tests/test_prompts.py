@@ -21,7 +21,7 @@ from tests.conftest import make_client, worker_replies
 PINNED = {
     ("triage", 2): "b25968e0b094",
     ("extract", 1): "e4edd4184600",
-    ("fit_checks", 3): "ca06909b6349",
+    ("fit_checks", 4): "cc9ab826b602",
     ("skills_score", 1): "3d2d3e74902c",
     ("parse_score", 1): "e016f2e84d26",
     ("facts", 1): "415182a28519",
@@ -58,9 +58,9 @@ def test_every_prompt_text_is_pinned_to_its_version() -> None:
 def test_a_changed_text_without_a_new_version_fails() -> None:
     fit = llm.PROMPTS["fit_checks"]
     edited = {**llm.PROMPTS, "fit_checks": dataclasses.replace(fit, text=fit.text + " ")}
-    assert unpinned(edited) == ["fit_checks/3"]
-    bumped = {**edited, "fit_checks": dataclasses.replace(edited["fit_checks"], version=4)}
-    assert unpinned(bumped) == ["fit_checks/4"]  # a new version needs its own pinned line
+    assert unpinned(edited) == ["fit_checks/4"]
+    bumped = {**edited, "fit_checks": dataclasses.replace(edited["fit_checks"], version=5)}
+    assert unpinned(bumped) == ["fit_checks/5"]  # a new version needs its own pinned line
 
 
 def test_compatible_versions_are_earlier_and_renderable() -> None:
@@ -68,7 +68,7 @@ def test_compatible_versions_are_earlier_and_renderable() -> None:
         assert all(v < p.version for v in p.compatible), p.label
     fit = llm.PROMPTS["fit_checks"]
     assert set(llm.CHECKS_WORDING) == {fit.version, *fit.compatible}
-    assert fit.label == "fit_checks/3"
+    assert fit.label == "fit_checks/4"
 
 
 def test_scores_from_before_required_only_must_haves_go_stale(
@@ -108,7 +108,7 @@ def test_an_unknown_or_dropped_version_is_stale(monkeypatch: pytest.MonkeyPatch)
     evidence_on(monkeypatch, WANTS)
     basis = llm.score_basis(SKILLS)
     assert basis["versions"] == {
-        "fit_checks/3",
+        "fit_checks/4",
         "skills_score/1",
         "parse_score/1",
     }
@@ -158,7 +158,7 @@ def test_every_score_trace_names_its_prompt_versions(monkeypatch: pytest.MonkeyP
     data, err = llm.parse_and_score(client, POSTING, SKILLS, llm.Usage(), steady=False)
     assert err is None and data is not None
     note = data["score_trace"]["input"]
-    assert note["prompt_version"] == "fit_checks/3"
+    assert note["prompt_version"] == "fit_checks/4"
     assert llm.stale_reason(data["score_trace"], llm.score_basis(SKILLS)) is None
 
 
