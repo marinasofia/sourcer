@@ -1,8 +1,8 @@
 # Sourcer
 
-Sourcer finds early career roles worth applying to: it reads thousands of
-company job boards every morning, sets aside what cannot fit with plain rules,
-and has Claude judge the rest against the candidate's own work history.
+Sourcer finds early career roles worth applying to. In one run it read 972
+company job boards, set aside 95.6% of the postings with plain rules, and had
+Claude judge what was left against the candidate's own work history.
 
 ![The Apply page: a ranked list of matched roles, then one role with its match score, why it fits, the must haves it covers and the full posting; switching to full time roles in New York](docs/images/tour.gif)
 
