@@ -234,3 +234,30 @@ def test_boroughs_and_commuter_cities_count_as_nyc(location: str) -> None:
 )
 def test_early_career_titles_are_not_senior(title: str, senior: bool) -> None:
     assert config.is_senior_title(title) is senior
+
+
+@pytest.mark.parametrize(
+    ("runs", "calls", "kept"),
+    [
+        ([(ALL, "adjacent"), ALL, ALL], 3, 95),  # read as adjacent, two of three say core
+        ([(ALL, "adjacent"), (ALL, "adjacent")], 2, 75),  # read twice as adjacent: it is adjacent
+        ([(["no", "no", "no", "no"], "adjacent")], 1, 40),  # adjacent and short of most: one read
+    ],
+)
+def test_an_adjacent_read_that_meets_most_must_haves_is_read_again(
+    evidence_on: Path, monkeypatch: pytest.MonkeyPatch, runs: list[Any], calls: int, kept: int
+) -> None:
+    """Celonis Orbit, Dec 28 2026: only core reads were checked, so a misread adjacent stuck."""
+    monkeypatch.setattr(config, "STEADY_BAND", (76, 84))  # the live band: adjacent tops out at 75
+    replies = iter(runs)
+    made: list[int] = []
+
+    def fake(*a: Any, **kw: Any) -> Any:
+        made.append(1)
+        run = next(replies)
+        return (_checks(*run) if isinstance(run, tuple) else _checks(run)), None
+
+    monkeypatch.setattr(llm, "json_call", fake)
+    parsed = {"title": "AI Intern", "requirements": [], "tech_stack": [], "seniority": "intern"}
+    data, _ = llm.score_posting(None, parsed, SKILLS, llm.Usage())  # type: ignore[arg-type]
+    assert data is not None and data["score"] == kept and len(made) == calls
