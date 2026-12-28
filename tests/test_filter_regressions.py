@@ -358,3 +358,16 @@ def test_a_form_question_naming_f1_is_no_bar() -> None:
     )
     intern = {"title": "Data Science Intern", "employment_type": "intern", "description": text}
     assert eligibility._rule_eligibility(intern, ON_OPT) is None
+
+
+def test_an_internship_alternative_meets_a_years_range():
+    """Celonis Orbit, Dec 28 2026: internships meet "internship or 1-3 years", so it is not a senior stretch."""
+    from sourcer import config
+    ad = "What You Need:\n- Extensive internship experience or 1-3 years of full-time work experience.\n"
+    assert config.experience_range_too_high(ad) is None
+    assert config.experience_range_too_high("What You Need:\n- 1-3 years of full-time work experience.\n") == "1 to 3"
+
+
+def test_the_scorer_is_told_traits_are_never_must_haves():
+    from sourcer import llm
+    assert "Never a trait, attitude or general soft skill" in llm.PROMPTS["fit_checks"].text

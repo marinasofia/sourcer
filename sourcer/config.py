@@ -286,6 +286,11 @@ def _years(token: str) -> float:
     return float(_YEAR_WORDS[token]) if token in _YEAR_WORDS else float(token)
 
 
+# "Extensive internship experience or 1-3 years of full-time work experience": internships
+# meet it, so the range is not the bar (Celonis Orbit, Dec 28 2026)
+INTERNSHIP_OR_RE = re.compile(r"\bintern(?:ship)?s?\b[^.;]{0,60}\bor\b|\bor\b[^.;]{0,40}\bintern(?:ship)?s?\b", re.I)
+
+
 def experience_range_too_high(description: str) -> str | None:
     """A required range that starts at a year or more and runs past
     MAX_ENTRY_YEARS ("1-3 years of experience"): a role for someone already
@@ -293,7 +298,7 @@ def experience_range_too_high(description: str) -> str | None:
     "0-3 years" and "1-2 years" are entry level. Returns the range as read
     ("1 to 3"), or None."""
     for line, optional in requirement_lines(description):
-        if _about_others(line):
+        if _about_others(line) or INTERNSHIP_OR_RE.search(line):
             continue
         for match in EXPERIENCE_RE.finditer(line):
             if optional and not _optional_after(line, match.end()):
