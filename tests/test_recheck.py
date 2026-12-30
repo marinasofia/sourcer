@@ -184,13 +184,19 @@ def test_a_careers_page_wrapping_a_greenhouse_job_asks_greenhouse() -> None:
         assert recheck.official(url).listed is False
 
 
-def test_tiktok_reads_its_job_code_and_a_removed_job_shell() -> None:
+def test_tiktok_is_closed_only_when_its_page_says_so() -> None:
     url = "https://lifeattiktok.com/search/7699388672743950645"
     page = "x" * recheck.TIKTOK_MIN_PAGE
     with board({url: Resp(200, text=page + "Job Code : A110703A Apply to this job")}):
         assert recheck.official(url).listed is True
-    with board({url: Resp(200, text=page)}):
+    # the page as redesigned by Dec 30 2026: no "Job Code" label on a live role
+    with board({url: Resp(200, text=page + "<p>A165000</p><span>Apply Now</span>")}):
+        assert recheck.official(url).listed is True
+    gone = "<h1>This role is no longer available</h1>"
+    with board({url: Resp(200, text=page + gone)}):
         assert recheck.official(url).listed is False
+    with board({url: Resp(200, text=page)}):  # another redesign: unknown, never closed
+        assert recheck.official(url).listed is None
     with board({url: Resp(200, text="short")}):
         assert recheck.official(url).listed is None
 

@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from sourcer import config, llm, score_listings, sqlitedb
+from sourcer.apply import verify
 from sourcer.apply.recheck import Official
 from sourcer.pipeline import scoring, source
 
@@ -52,6 +53,14 @@ def _short_fixture_text_scores(monkeypatch: pytest.MonkeyPatch) -> None:
 def _no_fetch_retry_pause(monkeypatch: pytest.MonkeyPatch) -> None:
     """A board that fails to connect is tried again after a pause; tests do not wait."""
     monkeypatch.setattr(source, "RETRY_PAUSE_S", 0)
+
+
+@pytest.fixture(autouse=True)
+def _no_workday_pause(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Workday requests are spaced out, and stop after a refusal; tests do not
+    wait, and a refusal in one test is not felt in the next."""
+    monkeypatch.setattr(verify.WORKDAY, "gap_s", 0.0)
+    monkeypatch.setattr(verify.WORKDAY, "_rest_until", 0.0)
 
 
 @pytest.fixture(autouse=True)

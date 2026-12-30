@@ -26,6 +26,7 @@ import argparse
 import json
 import re
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -73,12 +74,48 @@ MAX_PAGE_CHARS = 400_000
 WORKERS = 16
 GONE_STATUSES = (404, 410)
 WORKDAY_PULLED = 403  # Workday's answer for a job that was taken down
+TOO_MANY = 429
 
 SELECT_PENDING = (
     "SELECT id, url, title, company FROM postings "
     "WHERE source='simplify' AND (verified IS NULL OR verified='unknown') LIMIT ?"
 )
 SELECT_ALL_LISTINGS = "SELECT id, url, title, company FROM postings WHERE source='simplify' LIMIT ?"
+
+
+class WorkdayTurn:
+    """One line for every Workday request, whichever thread or company it is for.
+
+    Workday's sites answer a caller that asks too much with 429 and a bot check:
+    61 postings in two weeks were never read (Dec 30 2026). Requests are spaced,
+    and the first 429 ends them for a while: the check is never worked around,
+    and asking again only prolongs it. What was not read waits for a later run."""
+
+    def __init__(self, gap_s: float = 1.5, rest_s: float = 1800.0) -> None:
+        self.gap_s, self.rest_s = gap_s, rest_s
+        self._lock = threading.Lock()
+        self._next = self._rest_until = 0.0
+
+    def take(self) -> bool:
+        """Wait for this request's turn. False while Workday is refusing: do not ask."""
+        with self._lock:
+            now = time.monotonic()
+            if now < self._rest_until:
+                return False
+            start = max(now, self._next)
+            self._next = start + self.gap_s
+        if start > now:
+            time.sleep(start - now)
+        return True
+
+    def heard(self, status: int) -> None:
+        """Note an answer; a 429 starts the rest."""
+        if status == TOO_MANY:
+            with self._lock:
+                self._rest_until = time.monotonic() + self.rest_s
+
+
+WORKDAY = WorkdayTurn()
 
 
 def title_tokens(title: str | None) -> list[str]:

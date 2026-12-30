@@ -16,6 +16,7 @@ as new. No model calls.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import Any
@@ -29,6 +30,7 @@ from .verify import (
     GONE_STATUSES,
     HTTP_TIMEOUT,
     UA,
+    WORKDAY,
     WORKDAY_PULLED,
     WORKDAY_RE,
     workday_board_answers,
@@ -109,9 +111,12 @@ def _greenhouse_jid(parts: Any) -> Official | None:
     )
 
 
-# TikTok's careers site renders a live job with its job code; a removed one
-# comes back as the bare search shell (Nov 8 2026)
+# TikTok's careers site offers "Apply Now" on a live job and says "This role is
+# no longer available" on a removed one. Closed needs those words: reading it from
+# a missing label called every live role closed once the site was redesigned and
+# dropped "Job Code" (Dec 30 2026)
 TIKTOK_MIN_PAGE = 50_000
+TIKTOK_OPEN_RE = re.compile(r">\s*Apply Now\s*<|Job Code|Apply to this job")
 
 
 def _tiktok(url: str, segs: list[str]) -> Official | None:
@@ -120,11 +125,9 @@ def _tiktok(url: str, segs: list[str]) -> Official | None:
     r = _get(url)
     if r is None or not r.ok or len(r.text) < TIKTOK_MIN_PAGE:
         return Official(None, via="tiktok")
-    if "Job Code" in r.text:
-        return Official(True, via="tiktok")
-    if "Apply to this job" not in r.text:
+    if CLOSED_RE.search(r.text):
         return Official(False, via="tiktok")
-    return Official(None, via="tiktok")
+    return Official(True if TIKTOK_OPEN_RE.search(r.text) else None, via="tiktok")
 
 
 def _ashby(segs: list[str]) -> Official | None:
@@ -158,9 +161,12 @@ def _workday(url: str) -> Official | None:
     if not m:
         return None
     tenant, wd, site, slug = m.groups()
+    if not WORKDAY.take():
+        return Official(None, via="workday")
     r = _get(f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/job/{slug}")
     if r is None:
         return Official(None, via="workday")
+    WORKDAY.heard(r.status_code)
     if r.status_code in GONE_STATUSES or (
         r.status_code == WORKDAY_PULLED and workday_board_answers(tenant, wd, site)
     ):
