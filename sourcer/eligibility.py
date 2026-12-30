@@ -254,7 +254,9 @@ def _rule_internship_before_availability(
 
 def _rule_graduation_window(parsed: Posting, profile: Profile | None) -> Verdict | None:
     """A stated graduation range that does not include the candidate's date."""
-    reason = config.outside_graduation_window(str(parsed.get("description") or ""), profile)
+    # a cohort may be named only in the title
+    text = f"{parsed.get('title') or ''}\n{parsed.get('description') or ''}"
+    reason = config.outside_graduation_window(text, profile)
     return _no("graduation_window", reason) if reason else None
 
 
