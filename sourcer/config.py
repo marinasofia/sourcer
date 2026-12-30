@@ -1265,6 +1265,69 @@ def _listed_window(text: str) -> tuple[tuple[int, int], tuple[int, int]] | None:
     return None
 
 
+# the date before the word: "open to December 2026 graduates",
+# "a December 2027 or later graduation date"
+_ONE_DATE = rf"(?:(?:{_WHEN_WORDS})\.?\s+)?20\d\d"
+_COHORT_RE = re.compile(
+    rf"\b((?:(?:{_WHEN_WORDS})\s*(?:,|/|-|or|and|to)\s*)?{_ONE_DATE}"
+    rf"(?:\s*(?:,\s*(?:or|and)?|/|-|\u2013|or|and|to|through)\s*{_ONE_DATE})*)"
+    r"(\s+(?:or|and)\s+(?:later|after|earlier|before))?"
+    r"\s+(?:(?:college|university|undergraduate|bachelor['\u2019]?s|new)\s+){0,2}"
+    r"(?:graduates|grads?|graduation(?:\s+(?:date|year|class))?)\b"
+    r"(?!\s+(?:programs?|degree|school|students?|level))",
+    re.I,
+)
+# a line that prefers, invites or names one cohort among others does not close the rest out
+_COHORT_OPEN_RE = re.compile(
+    r"\b(?:prefer\w*|ideal\w*|encourag\w*|welcom\w*|consider\w*|nice to have|a plus|bonus|also"
+    r"|includ\w*|such as|e\.g|previous|past|former|our)\b",
+    re.I,
+)
+_COHORT_BARRED_RE = re.compile(
+    r"^[^.;\n]{0,25}\b(?:not (?:be )?(?:eligible|considered|accepted)|ineligible|cannot apply)\b",
+    re.I,
+)
+
+
+def _cohort_reason(text: str, grad: tuple[int, int], you: str) -> str | None:
+    """The reason when every cohort a posting names by a date before the word leaves the
+    candidate out, or when one line says that the candidate's own cohort is not eligible."""
+    out: list[str] = []
+    for m in _COHORT_RE.finditer(text):
+        found = [
+            (int(d.group(2)), _month(d.group(1), end=False), _month(d.group(1), end=True))
+            for d in _DATE_RE.finditer(m.group(1))
+        ]
+        first = _DATE_RE.search(m.group(1))
+        bare = _BARE_WHEN_RE.search(m.group(1)[: first.start()]) if first else None
+        if bare:  # "Fall or Spring 2027": the first shares the year
+            year = found[0][0]
+            found.append((year, _month(bare.group(1), end=False), _month(bare.group(1), end=True)))
+        lo, hi = min((y, a) for y, a, _ in found), max((y, b) for y, _, b in found)
+        if lo[1] == SEASON_START["summer"] and re.match(r"summer", m.group(1), re.I):
+            lo = (lo[0], 5)  # a class that finishes in May is hired as that summer's graduates
+        bound = (m.group(2) or "").lower()
+        if "later" in bound or "after" in bound:
+            hi = (9999, 12)
+        elif bound:
+            lo = (0, 1)
+        inside = lo <= grad <= hi
+        said = " ".join(m.group(0).split())
+        if _COHORT_BARRED_RE.search(text[m.end() :]):
+            if inside:
+                return f"{said} are not eligible ({you})"
+            continue
+        line = text[text.rfind("\n", 0, m.start()) + 1 : (text + "\n").index("\n", m.end())]
+        before = text[max(0, m.start() - 12) : m.start()]
+        others = re.search(r"\bor\s+(?:recent\s+)?$", before, re.I) or re.match(
+            r"\s*,?\s*or\b", text[m.end() :], re.I
+        )
+        if inside or others or _COHORT_OPEN_RE.search(line):
+            return None
+        out.append(said)
+    return f"open to {out[0]} ({you})" if out else None
+
+
 def _standing(profile: dict[str, Any], today: date) -> int:
     """The candidate's class now: 0 freshman to 3 senior, from the graduation year."""
     year_ends = today.year + (1 if today.month >= 6 else 0)  # the spring this school year ends
@@ -1283,6 +1346,10 @@ def outside_graduation_window(
     grad = (int(profile["grad_year"]), int(profile.get("grad_month") or 5))
     you = f"you graduate {grad[1]}/{grad[0]}"
     reason = _window_reason(text, grad, you)
+    if (
+        reason is None and _stated_window(text) is None
+    ):  # a window read after the word decides first
+        reason = _cohort_reason(_as_lines(text), grad, you)
     if reason is None and profile.get("in_progress", True):
         reason = _standing_reason(text, _standing(profile, today or utc_now().date()), you)
     # a preferred line ("Intent to return to a degree program", Meta Nov 2026) is no bar
@@ -1294,8 +1361,17 @@ def outside_graduation_window(
     return reason
 
 
+def _as_lines(text: str) -> str:
+    """Board text as lines: tags end a line, and text that comes escaped twice is read once."""
+    return re.sub(r"<[^>]+>", "\n", unescape(unescape(text or ""))).replace("\xa0", " ")
+
+
+def _stated_window(text: str) -> tuple[tuple[int, int], tuple[int, int]] | None:
+    return graduation_window(text) or _listed_window(text)
+
+
 def _window_reason(text: str, grad: tuple[int, int], you: str) -> str | None:
-    window = graduation_window(text) or _listed_window(text)
+    window = _stated_window(text)
     if window is None or window[0] <= grad <= window[1]:
         return None
     (sy, sm), (ey, em) = window

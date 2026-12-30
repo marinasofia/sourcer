@@ -6,6 +6,7 @@ from unittest.mock import patch
 import pytest
 
 from sourcer import config, sources
+from sourcer.eligibility import eligible
 from sourcer.pipeline.filters import check_exclusion
 from tests.conftest import FROZEN_NOW
 
@@ -466,3 +467,46 @@ def test_gig_work_titles_are_dropped_and_staff_roles_kept() -> None:
     assert [p["title"] for p in kept + unsure] == [
         "Machine Learning Engineer, AI Training Infrastructure"
     ]
+
+
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        ("Bachelor's Degree - open to December 2026 graduates", "open to December 2026 graduates"),
+        ("Hiring 2026 graduates", "open to 2026 graduates"),
+        (
+            "Students with a Fall 2027 or Spring 2028 graduation.",
+            "open to Fall 2027 or Spring 2028",
+        ),
+        ("with a December 2027 or later graduation date", "open to December 2027 or later"),
+        (
+            "(\n<b>May 2027 graduates will not be eligible</b>)",
+            "May 2027 graduates are not eligible",
+        ),
+        ("December 2026 or later graduates", None),
+        ("2026 or 2027 graduates", None),
+        ("Fall 2026 or Spring 2027 graduates", None),
+        ("recent graduates", None),
+        ("Summer 2027 Graduates", None),
+        ("2027 New Grad", None),
+        ("December 2026 graduates or recent graduates", None),
+        ("December 2026 graduates are encouraged to apply", None),
+        ("2028 or 2029 graduation year preferred", None),
+        ("December 2027 graduation is ideal; May 2027 or later will also be considered", None),
+        ("Open to 2026 graduates\nOpen to 2027 graduates", None),
+        ("Senior (or May 2028 graduate) $22.00", None),
+        ("our 2024 graduates now lead teams", None),
+    ],
+)
+def test_a_cohort_named_by_a_date_before_the_word(text: str, reason: str | None) -> None:
+    got = config.outside_graduation_window(text, GRAD_2027)
+    assert (got is None) if reason is None else (got or "").startswith(reason)
+
+
+def test_a_cohort_named_only_in_the_title_is_read() -> None:
+    row = {
+        "title": "GTM Associate - December 2026 Graduates",
+        "description": "Join us.",
+        "location": "New York, NY",
+    }
+    assert eligible(row, GRAD_2027).rule == "graduation_window"
