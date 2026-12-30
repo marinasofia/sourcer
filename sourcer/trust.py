@@ -71,6 +71,7 @@ _OPAQUE_ATS = (
     "myworkdaysite.com",
     "ultipro.com",
     "paylocity.com",
+    "recruitingbypaycor.com",
     "adp.com",
     "brassring.com",
     "dayforcehcm.com",
