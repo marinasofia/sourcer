@@ -22,6 +22,11 @@ from sourcer import trust
         ("TikTok", "https://lifeattiktok.com/search/1", "official"),
         ("Lyft", "https://app.careerpuck.com/job-board/lyft/job/1", "official"),
         ("Oracle", "https://egug.fa.us2.oraclecloud.com/hcmUI/job/1", "official"),
+        (
+            "Wilson Daniels",
+            "https://recruitingbypaycor.com/career/JobIntroduction.action?clientId=1",
+            "official",
+        ),
         # enterprise systems: an abbreviated tenant is still the company's
         ("Fidelity Investments", "https://fmr.wd1.myworkdayjobs.com/x", "official"),
         # self serve boards: a different name is a red flag
