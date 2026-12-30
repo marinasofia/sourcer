@@ -5,8 +5,8 @@ Oracle through their APIs, any other host as plain HTML).
 
 Fetches each posting's own page (Greenhouse and Lever render server-side,
 Ashby is resolved through its posting API), parses and scores it through the
-normal pipeline path, and updates the row. Newest first, internships
-prioritised. Respects SOURCER_COST_CAP.
+normal pipeline path, and updates the row. Newest first, internships and full
+time roles in turn. Respects SOURCER_COST_CAP.
 
 Before any fetch or model call, the company's own board is asked whether the
 role is still listed and when it first went up. A listing can be new to the
@@ -20,6 +20,7 @@ import json
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from itertools import islice, zip_longest
 from typing import Any
 
 import anthropic
@@ -29,7 +30,7 @@ from dotenv import load_dotenv
 
 from . import config, db, llm, log, net, trace
 from .apply import recheck
-from .apply.verify import WORKDAY_PULLED, WORKDAY_RE, workday_board_answers
+from .apply.verify import WORKDAY, WORKDAY_PULLED, WORKDAY_RE, workday_board_answers
 from .config import Profile
 from .pipeline.record import judge, read_columns, save_score
 from .sources import oracle
@@ -52,15 +53,43 @@ _ashby_boards: dict[str, list[dict[str, Any]]] = {}
 RECHECK = recheck.why_not_send
 
 SELECT_UNSCORED = (
-    "SELECT id, company, title, url, location, employment_type, start_date, posted_at, source "
+    "SELECT id, company, title, url, location, employment_type, start_date, posted_at, source, "
+    "notes "
     # a company board row normally arrives with its text and is scored on the
     # way in; one whose board gave no text (Goldman's Oracle site) waits here
     "FROM postings WHERE source IN ('simplify', 'ats') AND status='new' AND score IS NULL "
     # any host: Ashby, Workday and Oracle have readers, every other page is
-    # read as plain HTML, and a page that will not read is marked and skipped
-    "AND (notes IS NULL OR notes NOT LIKE 'listing unreadable:%') "
-    "ORDER BY (employment_type='intern') DESC, posted_at DESC LIMIT ?"
+    # read as plain HTML, and a page that will not read is marked (see may_read)
+    "ORDER BY posted_at DESC"
 )
+
+UNREADABLE = "listing unreadable:"
+NOT_ASKED = "workday is refusing requests; left for a later run"
+READ_TRIES = 4  # runs that may try a page refused for a passing reason
+# a refusal that says nothing about the posting: too many requests, a server
+# that is down, a lost connection. Any other failure is final.
+PASSING_RE = re.compile(
+    r"\b429 Client Error|\b50[0234] Server Error|timed out|cannot be resolved|Connection aborted"
+    r"|Max retries exceeded",
+    re.I,
+)
+_TRIED_RE = re.compile(r"^listing unreadable: \(try (\d+)\) ")
+
+
+def tries(notes: str | None) -> int:
+    """How many runs could not read this listing's page. A note from before tries
+    were counted stands for one."""
+    if not (notes or "").startswith(UNREADABLE):
+        return 0
+    m = _TRIED_RE.match(notes or "")
+    return int(m.group(1)) if m else 1
+
+
+def may_read(notes: str | None) -> bool:
+    """False once a page is known not to read, or was refused READ_TRIES times."""
+    n = tries(notes)
+    return n == 0 or (n < READ_TRIES and bool(PASSING_RE.search(notes or "")))
+
 
 Fetched = tuple[str, None] | tuple[None, str]
 ORACLE_URL_RE = re.compile(
@@ -102,12 +131,15 @@ def _fetch_ashby(org: str, job_id: str) -> Fetched:
 def _fetch_workday(m: re.Match[str]) -> Fetched:
     """Workday renders in the browser; its career site API returns the text."""
     tenant, wd, site, slug = m.groups()
+    if not WORKDAY.take():
+        return None, NOT_ASKED
     try:
         resp = net.get(
             f"https://{tenant}.{wd}.myworkdayjobs.com/wday/cxs/{tenant}/{site}/job/{slug}",
             timeout=PAGE_TIMEOUT,
             headers={**UA, "Accept": "application/json"},
         )
+        WORKDAY.heard(resp.status_code)
         if resp.status_code == WORKDAY_PULLED and workday_board_answers(tenant, wd, site):
             return None, "taken down from the workday board (closed)"
         resp.raise_for_status()
@@ -296,13 +328,18 @@ def finish(
         return f"held back: {stale}"
     if twin is not None:
         return apply_twin(conn, row, twin)
+    if looked["text"] is None and looked["why"] == NOT_ASKED:
+        return NOT_ASKED  # no page was asked for, so no try is counted
     if looked["text"] is None:
         # remembered, so an unreadable page is not fetched again every run
+        n = tries(row["notes"]) + 1
         conn.execute(
             "UPDATE postings SET notes=? WHERE id=?",
-            (f"listing unreadable: {looked['why']}", row["id"]),
+            (f"{UNREADABLE} (try {n}) {looked['why']}", row["id"]),
         )
         return str(looked["why"])
+    if tries(row["notes"]):  # it reads now
+        conn.execute("UPDATE postings SET notes=NULL WHERE id=?", (row["id"],))
     conn.execute(
         "UPDATE postings SET description=? WHERE id=? AND (description IS NULL OR description='')",
         (looked["text"], row["id"]),
@@ -347,18 +384,28 @@ def _wide(row: Any) -> bool:
 
 
 def select_rows(conn: db.Connection, limit: int) -> list[Any]:
-    rows = conn.execute(SELECT_UNSCORED, (limit * 4,)).fetchall()
+    """The next ``limit`` listings to score, newest first, internships and other
+    roles in turn, so neither can use up the run. The policy is applied to every
+    waiting row before any are counted: rows it refuses stay unscored, and 400 old
+    internships at the head of the line kept every full time role out of scoring
+    from mid October to Dec 30 2026."""
+    rows = conn.execute(SELECT_UNSCORED).fetchall()
     # never spend on rows that fail the location, level, or freshness policy;
     # which titles fit is the title check's call, not a list of role names
     keep = [
         r
         for r in rows
-        if config.location_in_scope(r["location"] or "", wide=_wide(r))
+        if may_read(r["notes"])
+        and config.location_in_scope(r["location"] or "", wide=_wide(r))
         and not config.title_location_conflict(r["title"], _wide(r))
         and not config.is_senior_title(r["title"])
         and config.is_fresh(r["posted_at"], listed_on_board=r["source"] == "ats")
     ]
-    return keep[:limit]
+    keep.sort(key=lambda r: tries(r["notes"]) > 0)  # pages refused before come last
+    interns = [r for r in keep if r["employment_type"] == "intern"]
+    others = [r for r in keep if r["employment_type"] != "intern"]
+    in_turn = (r for pair in zip_longest(interns, others) for r in pair if r is not None)
+    return list(islice(in_turn, limit))
 
 
 def score_pending(
